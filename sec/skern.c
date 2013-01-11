@@ -1,0 +1,221 @@
+#include <errno.h>
+
+#include "../config.h"
+#include "skernel.h"
+
+unsigned int debug = 1;
+
+#define ARM_MAGIC_ADDR_ARM0	ARM_MAGIC_ADDR_START
+#define ARM_MAGIC_ADDR_ARM1	(ARM_MAGIC_ADDR_START + 4)
+#define ARM_MAGIC_ADDR_ARM2	(ARM_MAGIC_ADDR_START + 8)
+#define ARM_MAGIC_ADDR_ARM3	(ARM_MAGIC_ADDR_START + 0xc)
+#define ARM_CLUSTER_NUM_CPUS	4
+#define PRIMARY_ENTRY		1
+#define SECONDARY_ENTRY		2
+#define PRIMARY_ENTRY_PTR	IMAGE_LOAD_ADDR
+#define SECONDARY_ENTRY_PTR	(PRIMARY_ENTRY_PTR + 0x20)
+
+#define GIC_XXX			0x02561080
+#define GIC_PMR			0x02562004
+#define DPSC_BASE		0x01e80000
+
+#define BIT(x)	(1 << (x))
+
+/* DPSC  offsets */
+#define TETRIS_PD_DPSC_OFFSET	0x400
+#define TETRIS_PD_CPU_N_PTCMD	(0 >> 2)
+#define TETRIS_PD_CPU_N_PDSTAT	(4 >> 2)
+#define TETRIS_PD_CPU_N_PTCTL	(8 >> 2)
+
+/* PD States */
+#define	PD_ON			0
+#define PD_ON_HELD_IN_RESET	1
+#define	PD_OFF_WAKEUP_INTR	2
+#define	PD_OFF			3
+
+/* Masks */
+#define PD_NEXT_STATE_MASK	(BIT(0) | BIT(1))
+#define PD_ACTUAL_STATE_MASK	(BIT(16) | BIT(17) | BIT(18))
+#define MACHINE_PSM_STATE_MASK	(BIT(27) | BIT(28) | BIT(29) | \
+				 BIT(30) | BIT(31))
+#define PD_ACTUAL_STATE_SHIFT	16
+#define PD_PSM_STATE_SHIFT	27
+
+#define GO_CPU			1
+
+struct cpu_data {
+	void *kern_ep;
+	short boot_complete;
+};
+
+struct skern_cpu_data {
+	struct cpu_data cpu[ARM_CLUSTER_NUM_CPUS];
+	/* physical address */
+	unsigned int tetris_dpsc_base;
+	/* frequency updated in CNTFREQ of ARM Generic timer */
+	unsigned int arm_freq;
+};
+
+/* work around for secondary core power up */
+unsigned int *ptr = (unsigned int *)0x800001f0;
+
+static struct skern_cpu_data skernel_cpu_data;
+
+struct regs {
+	unsigned	psr;
+	unsigned	r0;
+	unsigned	r1;
+	unsigned	r2;
+	unsigned	r3;
+	unsigned	r4;
+	unsigned	r5;
+	unsigned	r6;
+	unsigned	r7;
+	unsigned	r8;
+	unsigned	r9;
+	unsigned	r10;
+	unsigned	r11;
+	unsigned	r12;
+	unsigned	lr;
+};
+
+int skern_command(int cmd, const struct regs *regs)
+{
+	int error;
+
+	if ((regs->psr & 0x1f) == 0x10) {
+		if (debug)
+			skern_puts("Attempted SMC from user mode!\n\r");
+		return -EACCES;
+	}
+
+	switch (cmd) {
+	case 0:
+		error =  skern_poweron_cpu(regs->r1,		/* cpu    */
+					   (void *)regs->r2);	/* entry  */
+		break;
+	case 1:
+		error =  skern_poweroff_cpu(regs->r1);		/* cpu    */
+		break;
+	default:
+		error = -ENOTSUP;
+	}
+	return error;
+}
+
+void *skern_init(unsigned int (*fcn_p()), unsigned int from,
+				unsigned int freq)
+{
+	int i, cpu_id = chip_get_arm_num();
+	unsigned int *addr = (unsigned int *)ARM_MAGIC_ADDR_ARM0;
+
+	if (debug)
+		skern_puts("Message2 from Secure Mode\n\r");
+	/*
+	 * set up magic address with secondary boot code address
+	 * if we are entering from boot loader.
+	 */
+	if (from == PRIMARY_ENTRY) {
+		skernel_cpu_data.tetris_dpsc_base = DPSC_BASE;
+		skernel_cpu_data.arm_freq = freq;
+		for (i = 0; i < ARM_CLUSTER_NUM_CPUS; i++) {
+			if (i != cpu_id)
+				addr[i] = SECONDARY_ENTRY_PTR;
+		}
+	}
+
+	/* set the CNTFREQ */
+	asm("mcr	p15, 0, %0, c14, c0, 0"
+	    : /* No output operands */
+	    : "r" (skernel_cpu_data.arm_freq));
+
+	return skernel_cpu_data.cpu[cpu_id].kern_ep;
+}
+
+/* get dspc register word offset */
+static int skern_get_dpsc_offset(int cpu_id)
+{
+	int offset;
+
+	offset = (cpu_id << 3) + (cpu_id << 2);
+	offset >>= 2;
+	return offset;
+}
+
+/* skern services below */
+int skern_poweron_cpu(int cpu_id, void *kern_ep)
+{
+	int ret = -1, psm_state;
+	unsigned int *addr;
+	unsigned int val;
+
+	if (debug)
+		skern_puts(">>>> skern_poweron_cpu >>>>\n\r");
+
+	if (cpu_id >= ARM_CLUSTER_NUM_CPUS)
+		return ret;
+
+	if (!skernel_cpu_data.tetris_dpsc_base)
+		return ret;
+
+	skernel_cpu_data.cpu[cpu_id].kern_ep = kern_ep;
+	addr = (unsigned int *)(skernel_cpu_data.tetris_dpsc_base +
+					TETRIS_PD_DPSC_OFFSET);
+
+	/* this is a temporary workaround to start secondary core */
+	*(ptr + cpu_id) = 0;
+
+	/* power on the DPSC */
+	addr += skern_get_dpsc_offset(cpu_id);
+	val = *(addr + TETRIS_PD_CPU_N_PDSTAT);
+	if (((val & PD_ACTUAL_STATE_MASK) >> PD_ACTUAL_STATE_SHIFT) == PD_ON) {
+		/* Get the PSM state in the last 5 bits of ret value */
+		val &= MACHINE_PSM_STATE_MASK;
+		val >>= PD_PSM_STATE_SHIFT;
+		/* make it negative */
+		val |= (BIT(31));
+		return (int)val;
+	}
+
+	*(addr + TETRIS_PD_CPU_N_PTCTL) = PD_ON;
+	*(addr + TETRIS_PD_CPU_N_PTCMD) = GO_CPU;
+
+	/* poll for status change */
+	while ((*(addr + TETRIS_PD_CPU_N_PDSTAT) & PD_ACTUAL_STATE_MASK))
+		;
+	return 0;
+
+}
+
+int skern_poweroff_cpu(int cpu_id)
+{
+	unsigned int *addr;
+	unsigned int val;
+
+	if (debug)
+		skern_puts(">>>> skern_poweroff_cpu >>>>\n\r");
+
+	if (cpu_id >= ARM_CLUSTER_NUM_CPUS)
+		return -EINVAL;
+
+	skernel_cpu_data.cpu[cpu_id].kern_ep = 0;
+	addr = (unsigned int *)(skernel_cpu_data.tetris_dpsc_base +
+					TETRIS_PD_DPSC_OFFSET);
+
+	/* power off the DPSC */
+	addr += skern_get_dpsc_offset(cpu_id);
+	val = *(addr + TETRIS_PD_CPU_N_PDSTAT);
+
+	/* If we are already off, just return */
+	if (((val & PD_ACTUAL_STATE_MASK) >> PD_ACTUAL_STATE_SHIFT) == PD_OFF)
+		return -EINVAL;
+
+	*(addr + TETRIS_PD_CPU_N_PTCTL) = PD_OFF;
+	*(addr + TETRIS_PD_CPU_N_PTCMD) = GO_CPU;
+
+	/* poll for status change */
+	while ((*(addr + TETRIS_PD_CPU_N_PDSTAT) & PD_ACTUAL_STATE_MASK)
+			!= PD_OFF)
+		;
+	return 0;
+}
