@@ -1,0 +1,32 @@
+# Linaro 2012.07
+LIB_PATH=/opt/linaro
+
+CROSS_COMPILE ?= arm-linux-gnueabihf-
+LIB_GCC=$(LIB_PATH)/lib/gcc/lib/gcc/arm-linux-gnueabihf/4.7.2/
+LIB_C=$(LIB_PATH)/arm-linux-gnueabihf/lib/
+
+
+IPATH=-Iinclude -I"$(LIB_PATH)/include"
+LPATH=-L"$(LIB_C)" -L"$(LIB_GCC)"
+
+CC=$(CROSS_COMPILE)gcc
+LD=$(CROSS_COMPILE)gcc
+AR=$(CROSS_COMPILE)ar
+BIN=$(CROSS_COMPILE)objcopy
+#RBL config variables
+RBL_MON_STACK_START=0x0c5ed000
+RBL_MON_STACK_SIZE=2048
+ARM_MAGIC_ADDR_START=0xc5ad000
+# upper 64M of 6M MSMC RAM is occupied by boot kernel
+# MSMC for keystone2 maps to 0xc000000 - 0xc5fffff
+IMAGE_LOAD_ADDR=0xc5f0000
+# adjust these values as image size grows
+SEC_IMAGE_SIZE=0x8000
+NONSEC_IMAGE_SIZE=0x3000
+UBOOT_LOAD_ADDR=0xc001000
+ARFLAGS=-c -r
+BINFLAGS=--gap-fill=0x00 -O binary
+GCCOPT = -marm -mcpu=cortex-a15 -Wa,-march=armv7-a+sec -g $(IPATH) -msoft-float
+CFLAGS = $(GCCOPT) -c
+ASFLAGS=$(GCCOPT) -c
+LDFLAGS=$(GCCOPT) --static -Wl,-T,$(EXE).lds -Wl,-Map,$(EXE).map -nostdlib $(LPATH)
