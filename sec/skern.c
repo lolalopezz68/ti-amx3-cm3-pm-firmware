@@ -53,7 +53,7 @@ struct skern_cpu_data {
 	/* physical address */
 	unsigned int tetris_dpsc_base;
 	/* frequency updated in CNTFREQ of ARM Generic timer */
-	unsigned int arm_freq;
+	unsigned int arch_timer_freq;
 };
 
 /* work around for secondary core power up */
@@ -117,7 +117,8 @@ void *skern_init(unsigned int (*fcn_p()), unsigned int from,
 	 */
 	if (from == PRIMARY_ENTRY) {
 		skernel_cpu_data.tetris_dpsc_base = DPSC_BASE;
-		skernel_cpu_data.arm_freq = freq;
+		/* hard code the arch timer frquency now */
+		skernel_cpu_data.arch_timer_freq = 166666666;
 		for (i = 0; i < ARM_CLUSTER_NUM_CPUS; i++) {
 			if (i != cpu_id)
 				addr[i] = SECONDARY_ENTRY_PTR;
@@ -125,9 +126,9 @@ void *skern_init(unsigned int (*fcn_p()), unsigned int from,
 	}
 
 	/* set the CNTFREQ */
-	asm("mcr	p15, 0, %0, c14, c0, 0"
+	asm volatile ("mcr	p15, 0, %0, c14, c0, 0"
 	    : /* No output operands */
-	    : "r" (skernel_cpu_data.arm_freq));
+	    : "r" (skernel_cpu_data.arch_timer_freq));
 
 	return skernel_cpu_data.cpu[cpu_id].kern_ep;
 }
