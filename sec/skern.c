@@ -135,6 +135,48 @@ int skern_command(int cmd, const struct regs *regs)
 	return error;
 }
 
+void a15_setup_l2_latency(void)
+{
+        asm volatile (
+	/*  L2CTLR (w in ns 0) */
+	"mrc    p15, 1, r0, c9, c0, 2\n"
+	/* DRS      (2 S) <A1>Vslices: #2 */
+	"orr    r0, r0, #(2 << 10)\n"
+	/* TRL (2 c) <A1>V Tag ram latency : 2 cycles */
+	"orr    r0, r0, #(1 << 6)\n"
+	/* DRL (4 c) <A1>V Data Ram latency : 4cycles */
+	"orr    r0, r0, #(3 << 0)\n"
+	"mcr    p15, 1, r0, c9, c0, 2\n"
+	"isb\n"
+	"dsb\n"
+	:
+	:
+	: "cc", "r0", "memory"
+	);
+}
+
+void a15_setup_cp15(void)
+{
+        asm volatile (
+	/* enable VFP and NEON for non-sec and sec */
+	"mrc    p15, 0, r0, c1, c1, 2\n"
+	"orr    r0, r0, #(3 << 10)\n"
+	"bic    r0, r0, #(3 << 14)\n"
+	"mcr    p15, 0, r0, c1, c1, 2\n"
+	"isb\n"
+	"dsb\n"
+	"mov    r0, #0x00f00000\n"
+	"mcr    p15, 0, r0, c1, c0, 2\n"
+	"isb\n"
+	"dsb\n"
+	"mov    r0, #0x40000000\n"
+	/* vmsr   FPEXC, r0 */
+	".inst  0xeee80a10\n"
+	:
+	:
+	: "cc", "r0", "memory");
+}
+
 void *skern_init(unsigned int (*fcn_p()), unsigned int from,
 				unsigned int freq)
 {
@@ -155,7 +197,18 @@ void *skern_init(unsigned int (*fcn_p()), unsigned int from,
 			if (i != cpu_id)
 				addr[i] = SECONDARY_ENTRY_PTR;
 		}
+
+		/* initialize the GIC, registers to enable group1 irqs */
+		addr = (unsigned int*)GIC_XXX;
+		for (i = 1; i < 16; i++)
+			addr[i] = 0;
 	}
+
+	/* setup L2 latency values */
+	a15_setup_l2_latency();
+
+	/* set up basic A15 features or configurations */
+	a15_setup_cp15();
 
 	/* set the CNTFREQ */
 	asm volatile ("mcr	p15, 0, %0, c14, c0, 0"

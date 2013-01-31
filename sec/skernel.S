@@ -107,13 +107,6 @@ loop1:	ldr	r2, [r1], #-4
 	push	{r2}
 	cmp	r0, r1
 	ble	loop1
-	mrc    p15, 1, r0, c9, c0, 2    @ L2CTLR (w in ns 0)
-	orr    r0, r0, #(0x2 << 10)     @ DRS      (2 S) <A1>Vslices: #2
-	orr    r0, r0, #(0x1 << 6)      @ TRL      (2 c) <A1>V Tag ram latency :   2 cycles
-	orr    r0, r0, #(0x3 << 0)      @ DRL      (4 c) <A1>V Data Ram latency : 4cycles
-	mcr    p15, 1, r0, c9, c0, 2
-	isb
-	dsb
 	ldmfd	r13!, {r0-r3, lr}
 	mov	pc, lr
 
