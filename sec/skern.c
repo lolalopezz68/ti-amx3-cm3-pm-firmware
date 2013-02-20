@@ -35,7 +35,7 @@
 #include "../config.h"
 #include "skernel.h"
 
-unsigned int debug = 1;
+unsigned int debug = 0;
 
 #define ARM_MAGIC_ADDR_ARM0	ARM_MAGIC_ADDR_START
 #define ARM_MAGIC_ADDR_ARM1	(ARM_MAGIC_ADDR_START + 4)
