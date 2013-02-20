@@ -178,13 +178,17 @@ void a15_setup_cp15(void)
 }
 
 void *skern_init(unsigned int (*fcn_p()), unsigned int from,
-				unsigned int freq)
+				unsigned int dpsc_base, unsigned int freq)
 {
 	int i, cpu_id = chip_get_arm_num();
 	unsigned int *addr = (unsigned int *)ARM_MAGIC_ADDR_ARM0;
 
-	if (debug)
+	if (debug) {
 		skern_puts("Message2 from Secure Mode\n\r");
+		skern_puts("Core freq - 0x");
+		skern_putui(freq);
+		skern_puts("\n\r");
+	}
 	/*
 	 * set up magic address with secondary boot code address
 	 * if we are entering from boot loader.
@@ -192,7 +196,7 @@ void *skern_init(unsigned int (*fcn_p()), unsigned int from,
 	if (from == PRIMARY_ENTRY) {
 		skernel_cpu_data.tetris_dpsc_base = DPSC_BASE;
 		/* hard code the arch timer frquency now */
-		skernel_cpu_data.arch_timer_freq = 166666666;
+		skernel_cpu_data.arch_timer_freq = freq;
 		for (i = 0; i < ARM_CLUSTER_NUM_CPUS; i++) {
 			if (i != cpu_id)
 				addr[i] = SECONDARY_ENTRY_PTR;
