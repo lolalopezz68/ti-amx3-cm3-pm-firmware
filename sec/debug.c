@@ -56,3 +56,18 @@ void skern_puts(char *str)
 	for (; *str != '\0'; str++ )
 		skern_putc(*str);
 }
+
+static char dig[] = "0123456789abcdef";
+void skern_putbyte(unsigned char b)
+{
+	skern_putc(dig[(b >> 4) & 0xf]);
+	skern_putc(dig[b & 0xf]);
+}
+
+void skern_putui(unsigned int ul)
+{
+	skern_putbyte((ul >> 24) & 0xff);
+	skern_putbyte((ul >> 16) & 0xff);
+	skern_putbyte((ul >>  8) & 0xff);
+	skern_putbyte( ul        & 0xff);
+}

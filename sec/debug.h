@@ -32,5 +32,9 @@
  */
 #ifndef _SKERN_DEBUG
 #define _SKERN_DEBUG
+
 void skern_puts(char *str);
+void skern_putbyte(unsigned char b);
+void skern_putui(unsigned int ul);
+
 #endif
