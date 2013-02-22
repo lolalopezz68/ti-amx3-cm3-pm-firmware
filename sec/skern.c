@@ -75,6 +75,14 @@ unsigned int debug = 0;
 
 #define GO_CPU			1
 
+/*
+ * MPU settings to allow user space access to BOOTCFG and PSC
+ * registers.
+ */
+#define MPU_CFG_VAL	0x03fffcb6
+#define MPU_CFG_REG1	0x02389a48
+#define MPU_CFG_REG2	0x02389ac8
+
 struct cpu_data {
 	void *kern_ep;
 	short boot_complete;
@@ -206,6 +214,17 @@ void *skern_init(unsigned int (*fcn_p()), unsigned int from,
 		addr = (unsigned int*)GIC_XXX;
 		for (i = 1; i < 16; i++)
 			addr[i] = 0;
+		/*
+		 * Enable user space access to BOOTCFG and PSC registers.
+		 * Needed to enable user space boot up of DSPs.
+		 * Currently this is a quick fix. Real solution is to
+		 * add an SMC instruction that can be called from user
+		 * space to enable power up/down of DSPs
+		 */
+		addr = (unsigned int *)MPU_CFG_REG1;
+		*addr = MPU_CFG_VAL;
+		addr = (unsigned int *)MPU_CFG_REG2;
+		*addr = MPU_CFG_VAL;
 	}
 
 	/* setup L2 latency values */
