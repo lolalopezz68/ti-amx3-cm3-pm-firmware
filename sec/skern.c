@@ -79,9 +79,15 @@ unsigned int debug = 0;
  * MPU settings to allow user space access to BOOTCFG and PSC
  * registers.
  */
-#define MPU_CFG_VAL	0x03fffcb6
-#define MPU_CFG_REG1	0x02389a48
-#define MPU_CFG_REG2	0x02389ac8
+#define MPU_CFG_VAL		0x03fffcb6
+#define MPU_CFG_REG1		0x02389a48
+#define MPU_CFG_REG2		0x02389ac8
+
+/* MPU settings for User mode access for MPU 1, 2 and 5 */
+#define USER_MODE_CFG_VAL	0x3fffcb6
+#define MPU_CFG_REG3		0x02368208
+#define MPU_CFG_REG4		0x02370208
+#define MPU_CFG_REG5		0x02388208
 
 struct cpu_data {
 	void *kern_ep;
@@ -227,6 +233,23 @@ void *skern_init(unsigned int (*fcn_p()), unsigned int from,
 		*addr = MPU_CFG_VAL;
 		addr = (unsigned int *)MPU_CFG_REG2;
 		*addr = MPU_CFG_VAL;
+
+		/* Set the Linux user space access MPUs */
+		addr = MPU_CFG_REG3;
+		for (i = 0; i < 16; i++) {
+			*addr = USER_MODE_CFG_VAL;
+			addr += 0x10;
+		}
+		addr = MPU_CFG_REG4;
+		for (i = 0; i < 14; i++) {
+			*addr = USER_MODE_CFG_VAL;
+			addr += 0x10;
+		}
+		addr = MPU_CFG_REG5;
+		for (i = 0; i < 14; i++) {
+			*addr = USER_MODE_CFG_VAL;
+			addr += 0x10;
+		}
 	}
 
 	/* setup L2 latency values */
