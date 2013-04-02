@@ -54,6 +54,14 @@ _start:
 _skern_init:
 	stmfd	r13!, {lr}
 	bl	install_mon_stack_vec
+	@ save the argument registers as this will be used by below subroutines
+	push	{r0-r3}
+	bl	flush_cache
+	bl	disable_cache
+	bl	disable_mmu
+	bl	set_smp_bit
+	@bl	enable_mmu
+	pop	{r0-r3}
 	bl	skern_init
 	ldmfd	r13!, {lr}
 	mov	pc, lr
@@ -168,6 +176,135 @@ install_monitor_vector:
 	mcr	p15, #0, r1, c12, c0, #1
 	ldmfd	r13!, {r1}
 	mov	pc, lr
+
+	@ set smp bit
+set_smp_bit:
+	stmfd	r13!, {r4}
+	mrc    p15, 0, r4, c1, c0, 1
+	orr    r4, r4, #(1 << 6)
+	mcr    p15, 0, r4, c1, c0, 1
+	isb
+	dsb
+	ldmfd	r13!, {r4}
+
+	@ Clean and invalidate all caches, destroying registers
+	@ (except r6, r8, r12)
+flush_cache_wipe:
+	mrc 	p15, #1, r0, c0, c0, #1 	@ Read CLIDR into R0
+	ands 	r3, r0, #0x07000000
+	mov	r3, r3, lsr #23			@ Cache level value (naturally aligned)
+	beq	finished
+	mov	r10, #0
+loop2:
+	add	r2, r10, r10, lsr #1		@ Work out 3 x cachelevel
+	mov	r1, r0, lsr r2			@ bottom 3 bits are the Cache type for
+						@ this level
+	and	r1, r1, #7 			@ get those 3 bits alone
+	cmp	r1, #2
+	blt	skip
+	mcr	p15, #2, r10, c0, c0, #0 	@ write CSSELR from R10
+	isb					@ ISB to sync the change to the CCSIDR
+	mrc	p15, #1, r1, c0, c0, #0 	@ read current CCSIDR to R1
+	and	r2, r1, #7 			@ extract the line length field
+	add	r2, r2, #4			@ add 4 for the line length offset (log2
+						@ 16 bytes)
+	movw	r4, 0x3ff
+	ands	r4, r4, r1, lsr #3 		@ R4 is the max number on the way size
+						@ (right aligned)
+	clz	r5, r4 				@ R5 is the bit position of the way size
+						@ increment
+	mov	r9, r4
+
+loop3:
+	movw	r7, 0x7fff
+	ands	r7, r7, r1, lsr #13 		@ R7 is the max number of the index size
+						@ (right aligned)
+loop4:
+	orr	r11, r10, r9, lsl r5 		@ factor in the way number and cache
+						@ number into R11
+	orr	r11, r11, r7, lsl r2		@ factor in the index number
+	mcr	p15, #0, r11, c7, c14, #2	@ DCCISW, clean by set/way
+	subs	r7, r7, #1 			@ decrement the index
+	bge	loop4
+
+	subs	r9, r9, #1 			@ decrement the way number
+	bge	loop3
+
+skip:
+	add	r10, r10, #2			@ increment the cache number
+	cmp	r3, r10
+	bgt	loop2
+	dsb
+
+finished:
+	bx	lr
+
+clean_cache_by_addr:
+	@ Find the cache line size in bytes
+	mrc	p15, #0, r2, c0, c0, #1 	@ Read CTR into r2
+	mov	r2,  r2, lsr #16		@ Bits 16-19 is log2 of the cache
+						@ line size in words
+	and	r2,  r2, #0xf
+	mov	r3,  #1				@ Get the cache line size in words
+	lsl	r3,  r3, r2
+	lsl	r3,  r3, #2			@ And finally the cache line size
+						@ in bytes
+	rsb	r2,  r3, #0			@ invert the mask
+	add	r1,  r0, r1			@ r1 holds the end address
+	mcr	p15, #0, r0, c7, c14, #1	@ DCCIMVAC Clear the line holding
+						@ the first address
+	and	r0, r0, r2			@ Get the address cache line aligned
+	add	r0, r0, r3			@ Move to the next cache line
+
+loop5:
+
+	cmp	r0, r1
+	bge	loop6
+	mcr	p15, #0, r0, c7, c14, #1	@ DCCIMVAC
+	add	r0,  r0, r3
+	b	loop5
+
+loop6:
+	dsb
+	bx	lr
+
+flush_cache:
+	stmfd	r13!, {r4-r12, lr}
+	bl	flush_cache_wipe
+	mov	r0, r13
+	ldmfd   r13!, {r4-r12, lr}
+	mov	r1, #40
+	b	clean_cache_by_addr
+
+disable_mmu:
+	stmfd	r13!, {r4, lr}
+	mrc	p15, #0, r4, c1, c0, #0
+	bic     r4,  r4,  #1
+	mcr	p15, #0, r4, c1, c0, #0
+	dsb
+	ldmfd   r13!, {r4, lr}
+	bx	lr
+
+enable_mmu:
+	stmfd	r13!, {r4, lr}
+	mrc	p15, #0, r4, c1, c0, #0
+	orr	r4,  r4,  #1
+	mcr	p15, #0, r4, c1, c0, #0
+	dsb
+	ldmfd   r13!, {r4, lr}
+	bx	lr
+
+disable_cache:
+	stmfd	r13!, {r4, lr}
+	mrc	p15, #0, r4, c1, c0, #0
+	bic     r4,  r4, #(1 << 12)			@ Instruction cache disabled
+	bic	r4,  r4, #(1 <<  2)			@ Data and unified cache disabled
+	mcr	p15, #0, r4, c1, c0, #0
+	isb
+	dsb
+	ldmfd   r13!, {r4, lr}
+	bx lr
+
 
 @
 @ Get CPU number from MPIDR register
