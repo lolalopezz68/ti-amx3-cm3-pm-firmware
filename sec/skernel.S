@@ -182,6 +182,7 @@ set_smp_bit:
 	stmfd	r13!, {r4}
 	mrc    p15, 0, r4, c1, c0, 1
 	orr    r4, r4, #(1 << 6)
+	orr    r4, r4, #(1 << 31)
 	mcr    p15, 0, r4, c1, c0, 1
 	isb
 	dsb
