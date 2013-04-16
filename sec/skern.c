@@ -96,8 +96,10 @@ struct skern_cpu_data {
 	unsigned int arch_timer_freq;
 };
 
+#ifdef SIMULATOR
 /* work around for secondary core power up */
 unsigned int *ptr = (unsigned int *)0x800001f0;
+#endif
 
 static struct skern_cpu_data skernel_cpu_data;
 
@@ -271,8 +273,10 @@ int skern_poweron_cpu(int cpu_id, void *kern_ep)
 	addr = (unsigned int *)(skernel_cpu_data.tetris_dpsc_base +
 					TETRIS_PD_DPSC_OFFSET);
 
+#ifdef SIMULATOR
 	/* this is a temporary workaround to start secondary core */
 	*(ptr + cpu_id) = 0;
+#endif
 
 	/* power on the DPSC */
 	addr += skern_get_dpsc_offset(cpu_id);
