@@ -127,9 +127,14 @@ struct regs {
 	unsigned	lr;
 };
 
+#ifdef DEBUG
+int mpu_dump[64];
+#endif
+
 int skern_command(int cmd, const struct regs *regs)
 {
-	int error;
+	unsigned int mpu_reg;
+	int error, i;
 
 	if ((regs->psr & 0x1f) == 0x10) {
 		if (debug)
@@ -145,6 +150,26 @@ int skern_command(int cmd, const struct regs *regs)
 	case 1:
 		error =  skern_poweroff_cpu(regs->r1);		/* cpu    */
 		break;
+#ifdef DEBUG
+	case 2:
+		mpu_reg = MPU_CFG_REG3;
+		for (i = 0; i < 16; i++) {
+			mpu_dump[i] = *(unsigned int *)mpu_reg;
+			mpu_reg += 0x10;
+		}
+		mpu_reg = MPU_CFG_REG4;
+		for (i = 16; i < 30; i++) {
+			mpu_dump[i] = *(unsigned int *)mpu_reg;
+			mpu_reg += 0x10;
+		}
+		mpu_reg = MPU_CFG_REG5;
+		for (i = 30; i < 44; i++) {
+			mpu_dump[i] = *(unsigned int *)mpu_reg;
+			mpu_reg += 0x10;
+		}
+		mpu_dump[44]  = 0xdeadbeef;
+		break;
+#endif
 	default:
 		error = -ENOTSUP;
 	}
@@ -235,20 +260,20 @@ void *skern_init(unsigned int (*fcn_p()), unsigned int from,
 		*addr = MPU_CFG_VAL;
 
 		/* Set the Linux user space access MPUs */
-		addr = MPU_CFG_REG3;
+		addr = (unsigned int *)MPU_CFG_REG3;
 		for (i = 0; i < 16; i++) {
 			*addr = USER_MODE_CFG_VAL;
-			addr += 0x10;
+			addr += 4;
 		}
-		addr = MPU_CFG_REG4;
+		addr = (unsigned int *)MPU_CFG_REG4;
 		for (i = 0; i < 14; i++) {
 			*addr = USER_MODE_CFG_VAL;
-			addr += 0x10;
+			addr += 4;
 		}
-		addr = MPU_CFG_REG5;
+		addr = (unsigned int *)MPU_CFG_REG5;
 		for (i = 0; i < 14; i++) {
 			*addr = USER_MODE_CFG_VAL;
-			addr += 0x10;
+			addr += 4;
 		}
 	}
 
