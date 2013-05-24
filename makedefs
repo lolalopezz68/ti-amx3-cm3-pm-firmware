@@ -58,7 +58,7 @@ NONSEC_IMAGE_SIZE=0x3000
 UBOOT_LOAD_ADDR=0xc001000
 ARFLAGS=-c -r
 BINFLAGS=--gap-fill=0x00 -O binary
-GCCOPT = -marm -mcpu=cortex-a15 -Wa,-march=armv7-a+sec -g $(IPATH) -msoft-float
+GCCOPT = -marm -mcpu=cortex-a15 -Wa,-march=armv7-a+sec -g $(IPATH)
 CFLAGS = $(GCCOPT) -c
 ASFLAGS=$(GCCOPT) -c
 LDFLAGS=$(GCCOPT) --static -Wl,-T,$(EXE).lds -Wl,-Map,$(EXE).map -nostdlib $(LPATH)
