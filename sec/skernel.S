@@ -60,6 +60,9 @@ _skern_init:
 	bl	disable_cache
 	bl	disable_mmu
 	bl	set_smp_bit
+#ifdef ARM_ERRATA_798870
+	bl      set_errata_798870
+#endif
 	@bl	enable_mmu
 	pop	{r0-r3}
 	bl	skern_init
@@ -92,6 +95,11 @@ rbl_stack0_top:		.word  rbl_mon_stack_0_addr
 rbl_stack1_top:		.word  rbl_mon_stack_1_addr
 rbl_stack2_top:		.word  rbl_mon_stack_2_addr
 rbl_stack3_top:		.word  rbl_mon_stack_3_addr
+#ifdef ARM_ERRATA_799270
+/* use GIC register as dummy register */
+#define GIC_XXX 0x02561080
+errata_dummy_reg:	.word  GIC_XXX
+#endif
 
 @
 @ install monitor vector using RBL call-in
@@ -177,16 +185,35 @@ install_monitor_vector:
 	ldmfd	r13!, {r1}
 	mov	pc, lr
 
-	@ set smp bit
-set_smp_bit:
+set_errata_798870:
 	stmfd	r13!, {r4}
-	mrc    p15, 0, r4, c1, c0, 1
-	orr    r4, r4, #(1 << 6)
-	orr    r4, r4, #(1 << 31)
-	mcr    p15, 0, r4, c1, c0, 1
+	mrc    p15, 1, r4, c15, c0, 0
+	orr    r4, r4, #(1 << 7)
+	mcr    p15, 1, r4, c15, c0, 0
 	isb
 	dsb
 	ldmfd	r13!, {r4}
+	mov    pc, lr
+
+	@ set smp bit
+set_smp_bit:
+	stmfd	r13!, {r4-r6}
+	mrc    p15, 0, r4, c1, c0, 1
+	orr    r4, r4, #(1 << 6)
+#ifdef ARM_ERRATA_799270
+	adr    r5, errata_dummy_reg
+	ldr    r6, [r5]
+	and    r6,r6,#0
+	orr    r4,r4,r6
+#endif
+#ifdef ARM_ERRATA_763126
+	orr    r4, r4, #(1 << 31)
+#endif
+	mcr    p15, 0, r4, c1, c0, 1
+	isb
+	dsb
+	ldmfd	r13!, {r4-r6}
+	mov    pc, lr
 
 	@ Clean and invalidate all caches, destroying registers
 	@ (except r6, r8, r12)

@@ -50,6 +50,9 @@ all:
 	@echo "#define RBL_MON_STACK_SIZE ${RBL_MON_STACK_SIZE}" >>config.h
 	@echo "#define NONSEC_IMAGE_SIZE ${NONSEC_IMAGE_SIZE}" >>config.h
 	@echo "#define ARM_MAGIC_ADDR_START ${ARM_MAGIC_ADDR_START}" >>config.h
+	@echo "#define ARM_ERRATA_763126 1" >>config.h
+	@echo "#define ARM_ERRATA_798870 1" >>config.h
+	@echo "#define ARM_ERRATA_799270 1" >>config.h
 
 	(cd sec; make)
 	(cd non-sec; make)

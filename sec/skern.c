@@ -48,7 +48,6 @@ unsigned int debug = 0;
 #define SECONDARY_ENTRY_PTR	(PRIMARY_ENTRY_PTR + 0x20)
 
 #define GIC_XXX			0x02561080
-#define GIC_PMR			0x02562004
 #define DPSC_BASE		0x01e80000
 
 #define BIT(x)	(1 << (x))
@@ -176,7 +175,7 @@ int skern_command(int cmd, const struct regs *regs)
 	return error;
 }
 
-void a15_setup_l2_latency(void)
+void skern_setup_l2_latency(void)
 {
         asm volatile (
 	/*  L2CTLR (w in ns 0) */
@@ -196,7 +195,7 @@ void a15_setup_l2_latency(void)
 	);
 }
 
-void a15_setup_cp15(void)
+void skern_setup_cp15(void)
 {
         asm volatile (
 	/* enable VFP and NEON for non-sec and sec */
@@ -278,10 +277,10 @@ void *skern_init(unsigned int (*fcn_p()), unsigned int from,
 	}
 
 	/* setup L2 latency values */
-	a15_setup_l2_latency();
+	skern_setup_l2_latency();
 
 	/* set up basic A15 features or configurations */
-	a15_setup_cp15();
+	skern_setup_cp15();
 
 	/* set the CNTFREQ */
 	asm volatile ("mcr	p15, 0, %0, c14, c0, 0"
