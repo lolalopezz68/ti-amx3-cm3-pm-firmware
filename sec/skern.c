@@ -361,12 +361,14 @@ int skern_poweroff_cpu(int cpu_id)
 
 	/* disable SMP bit */
 	asm volatile (
-		"mrc	p15, 0, r8, c1, c0, 1	\n"
-		"bic	r8, r8, #(1 << 6)	\n"
-		"mcr	p15, 0, r8, c1, c0, 1	\n"
-		"dsb				\n"
-		"isb				\n"
-		);
+		"mrc	p15, 0, r8, c1, c0, 1\n"
+		"bic	r8, r8, #(1 << 6)\n"
+		"mcr	p15, 0, r8, c1, c0, 1\n"
+		"dsb\n"
+		"isb\n"
+		:
+		:
+		: "cc", "r8", "memory");
 
 	skernel_cpu_data.cpu[cpu_id].kern_ep = 0;
 	addr = (unsigned int *)(skernel_cpu_data.tetris_dpsc_base +
