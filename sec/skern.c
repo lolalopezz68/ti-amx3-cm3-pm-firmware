@@ -186,6 +186,8 @@ void skern_setup_l2_latency(void)
 	"orr    r0, r0, #(1 << 6)\n"
 	/* DRL (4 c) <A1>V Data Ram latency : 4cycles */
 	"orr    r0, r0, #(3 << 0)\n"
+	/* ECC and Parity enable for L1 and L2 Cache */
+	"orr    r0, r0, #(1 << 21)\n"
 	"mcr    p15, 1, r0, c9, c0, 2\n"
 	"isb\n"
 	"dsb\n"
