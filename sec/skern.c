@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2013 Texas Instruments Incorporated - http://www.ti.com/
+ * Copyright (C) 2013-2014 Texas Instruments Incorporated - http://www.ti.com/
  *
  *  Redistribution and use in source and binary forms, with or without
  *  modification, are permitted provided that the following conditions
@@ -41,7 +41,7 @@ unsigned int debug = 0;
 #define ARM_MAGIC_ADDR_ARM1	(ARM_MAGIC_ADDR_START + 4)
 #define ARM_MAGIC_ADDR_ARM2	(ARM_MAGIC_ADDR_START + 8)
 #define ARM_MAGIC_ADDR_ARM3	(ARM_MAGIC_ADDR_START + 0xc)
-#define ARM_CLUSTER_NUM_CPUS	4
+#define ARM_CLUSTER_NUM_CPUS	ARM_NUM_CORES
 #define PRIMARY_ENTRY		1
 #define SECONDARY_ENTRY		2
 #define PRIMARY_ENTRY_PTR	IMAGE_LOAD_ADDR

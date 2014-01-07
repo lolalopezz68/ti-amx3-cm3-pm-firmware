@@ -4,7 +4,7 @@
 @
 @******************************************************************************
 @
-@ Copyright (C) 2013 Texas Instruments Incorporated - http://www.ti.com/
+@ Copyright (C) 2013-2014 Texas Instruments Incorporated - http://www.ti.com/
 @
 @
 @  Redistribution and use in source and binary forms, with or without
@@ -38,7 +38,7 @@
 @******************************************************************************
 #include "../config.h"
 
-#define MON_STACK_SIZE_PER_CORE	2048
+#define MON_STACK_SIZE_PER_CORE	RBL_MON_STACK_SIZE
 #define MON_STACK_SIZE (MON_STACK_SIZE_PER_CORE * 4)
 
 	.align	5
