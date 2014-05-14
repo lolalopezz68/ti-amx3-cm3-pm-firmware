@@ -74,6 +74,8 @@ unsigned int debug = 0;
 
 #define GO_CPU			1
 
+#define PSCI_CPU_OFF		0x84000004
+
 /*
  * MPU settings to allow user space access to BOOTCFG and PSC
  * registers.
@@ -148,6 +150,11 @@ int skern_command(int cmd, const struct regs *regs)
 		break;
 	case 1:
 		error =  skern_poweroff_cpu(regs->r1);		/* cpu    */
+		break;
+
+	case PSCI_CPU_OFF:
+		error =  skern_poweroff_cpu(chip_get_arm_num());
+		skern_puts("OOPS, PSCI_CPU_OFF DIDN'T WORK\r\n");
 		break;
 #ifdef DEBUG
 	case 2:
