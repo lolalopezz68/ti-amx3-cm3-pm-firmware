@@ -44,6 +44,8 @@
 	.align	5
 	.global	skern_init
 	.global	skern_command
+	.global disable_cache
+	.global flush_cache
 
 @
 @ this is a non secure entry from bootloader. r0-r3 are not used

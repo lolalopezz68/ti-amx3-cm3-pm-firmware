@@ -355,22 +355,14 @@ int skern_poweroff_cpu(int cpu_id)
 	unsigned int volatile *addr;
 	unsigned int val;
 
-	if (debug)
-		skern_puts(">>>> skern_poweroff_cpu >>>>\n\r");
+	if (debug) {
+		skern_puts(">>>> skern_poweroff_cpu >>>>");
+		skern_putui(cpu_id);
+		skern_puts("\r\n");
+	}
 
 	if (cpu_id >= ARM_CLUSTER_NUM_CPUS)
 		return -EINVAL;
-
-	/* disable SMP bit */
-	asm volatile (
-		"mrc	p15, 0, r8, c1, c0, 1\n"
-		"bic	r8, r8, #(1 << 6)\n"
-		"mcr	p15, 0, r8, c1, c0, 1\n"
-		"dsb\n"
-		"isb\n"
-		:
-		:
-		: "cc", "r8", "memory");
 
 	skernel_cpu_data.cpu[cpu_id].kern_ep = 0;
 	addr = (unsigned int *)(skernel_cpu_data.tetris_dpsc_base +
@@ -391,6 +383,19 @@ int skern_poweroff_cpu(int cpu_id)
 		/* poll for status change */
 		while (((*(addr + TETRIS_PD_CPU_N_PDSTAT) >> PD_ACTUAL_STATE_SHIFT)
 			& PD_OFF) != PD_OFF);
+	} else {
+		disable_cache();
+		flush_cache();
+
+		asm volatile (
+		/* disable SMP bit */
+			"mrc	p15, 0, r8, c1, c0, 1\n"
+			"bic	r8, r8, #(1 << 6)\n"
+			"mcr	p15, 0, r8, c1, c0, 1\n"
+			"isb\n"
+			"dsb\n"
+			"wfi\n"
+			:::"cc", "r8", "memory");
 	}
 
 	return 0;
