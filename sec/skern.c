@@ -74,7 +74,27 @@ unsigned int debug = 0;
 
 #define GO_CPU			1
 
-#define PSCI_CPU_OFF		0x84000004
+/* PCSI definitions */
+#define PSCI_VERSIONS		0x84000000
+#define PSCI_SUSPEND		0x84000001
+#define PSCI_CPU_OFF		0x84000002
+#define PSCI_CPU_ON		0x84000003
+#define PSCI_AFINITY_INFO	0x84000004
+#define PSCI_MIGRATE		0x84000005
+#define PSCI_MIGRATE_INFO_TYPE	0x84000006
+#define PSCI_INFO_UP_CPU	0x84000007
+#define PSCI_SYS_OFF		0x84000008
+#define PSCI_SYS_RESET		0x84000009
+
+#define PSCI_SUCCESS		0
+#define PSCI_NOT_SUPPORTED	-1
+#define PSCI_INV_PARAM		-2
+#define PSCI_DENIED		-3
+#define PSCI_ALREADY_ON		-4
+#define PSCI_ON_PENDING		-5
+#define PSCI_INTERNAL_FAILURE	-6
+#define PSCI_NOT_PRESENT	-7
+#define PSCI_DISABLED		-8
 
 /*
  * MPU settings to allow user space access to BOOTCFG and PSC
@@ -140,7 +160,7 @@ int skern_command(int cmd, const struct regs *regs)
 	if ((regs->psr & 0x1f) == 0x10) {
 		if (debug)
 			skern_puts("Attempted SMC from user mode!\n\r");
-		return -EACCES;
+		return PSCI_DENIED;
 	}
 
 	switch (cmd) {
@@ -177,7 +197,7 @@ int skern_command(int cmd, const struct regs *regs)
 		break;
 #endif
 	default:
-		error = -ENOTSUP;
+		error = PSCI_NOT_SUPPORTED;
 	}
 	return error;
 }
@@ -318,7 +338,6 @@ static int skern_get_dpsc_offset(int cpu_id)
 /* skern services below */
 int skern_poweron_cpu(int cpu_id, void *kern_ep)
 {
-	int ret = -1, psm_state;
 	unsigned int volatile *addr;
 	unsigned int val;
 
@@ -326,10 +345,10 @@ int skern_poweron_cpu(int cpu_id, void *kern_ep)
 		skern_puts(">>>> skern_poweron_cpu >>>>\n\r");
 
 	if (cpu_id >= ARM_CLUSTER_NUM_CPUS)
-		return ret;
+		return PSCI_INV_PARAM;
 
 	if (!skernel_cpu_data.tetris_dpsc_base)
-		return ret;
+		return PSCI_INTERNAL_FAILURE;
 
 	skernel_cpu_data.cpu[cpu_id].kern_ep = kern_ep;
 	addr = (unsigned int *)(skernel_cpu_data.tetris_dpsc_base +
@@ -375,7 +394,7 @@ int skern_poweroff_cpu(int cpu_id)
 	}
 
 	if (cpu_id >= ARM_CLUSTER_NUM_CPUS)
-		return -EINVAL;
+		return PSCI_INV_PARAM;
 
 	skernel_cpu_data.cpu[cpu_id].kern_ep = 0;
 	addr = (unsigned int *)(skernel_cpu_data.tetris_dpsc_base +
