@@ -248,6 +248,10 @@ void skern_setup_cp15(void)
 	"mcr	p15, 0, r0, c1, c0, 1\n"
 	"isb\n"
 	"dsb\n"
+	/* set NSACR.NS_SMP bit */
+	"mrc	p15, 0, r0, c1, c1, 2\n"
+	"orr	r0, r0, #(1 << 18)\n"
+	"mcr	p15, 0, r0, c1, c1, 2\n"
 	"mov    r0, #0x00f00000\n"
 	"mcr    p15, 0, r0, c1, c0, 2\n"
 	"isb\n"
