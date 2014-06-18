@@ -43,14 +43,14 @@ SECLDS2 = sec/s-kernel2.lds
 
 BOOTROM_VERSION = 1
 
-.PHONY: all k2hk k2l k2e clean
+.PHONY: all k2hk k2l k2e build_clean
 
 all: k2hk k2l k2e
 
 k2hk:
 	@if [ -f $(IMAGE).bin ] ; \
 	then \
-		make clean; \
+		make build_clean; \
 	fi
 
 	@echo "#define IMAGE_LOAD_ADDR ${IMAGE_LOAD_ADDR_K2HK}" >>config.h
@@ -65,7 +65,7 @@ k2hk:
 k2e:
 	@if [ -f $(IMAGE).bin ] ; \
 	then \
-		make clean; \
+		make build_clean; \
 	fi
 
 	@echo "#define IMAGE_LOAD_ADDR ${IMAGE_LOAD_ADDR_K2LE}" >>config.h
@@ -87,7 +87,7 @@ k2e:
 k2l:
 	@if [ -f $(IMAGE).bin ] ; \
 	then \
-		make clean; \
+		make build_clean; \
 	fi
 
 	@echo "#define IMAGE_LOAD_ADDR ${IMAGE_LOAD_ADDR_K2LE}" >>config.h
@@ -119,8 +119,13 @@ build_image:
 	cat $(NONSECPADBIN) >> $(IMAGE).bin
 	cat $(SECPADBIN) >> $(IMAGE).bin
 
-clean:
+build_clean:
 	rm -rf $(IMAGE).bin
 	rm -f config.h
 	cd non-sec; make clean;
 	cd sec; make clean;
+
+clean: build_clean
+	rm -rf $(IMAGE)-k2hk.bin
+	rm -rf $(IMAGE)-k2e.bin
+	rm -rf $(IMAGE)-k2l.bin
