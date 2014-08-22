@@ -259,6 +259,7 @@ void skern_setup_cp15(void)
 	/* set L2ACTLR[.3] = 1 to workaround stream performance issue */
 	"mrc    p15, 1, r0, c15, c0, 0\n"
 	"orr    r0, r0, #(1 << 3)\n"
+	"orr	r0, r0, #(1 << 8)\n"
 	"mcr    p15, 1, r0, c15, c0, 0\n"
 	"mov    r0, #0x40000000\n"
 	/* vmsr   FPEXC, r0 */
