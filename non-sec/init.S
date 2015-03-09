@@ -45,7 +45,7 @@
 			.global __bss_end__
 			.global __stack
 			.global _start_primary_cpu
-			.global _start_secondary_cpu
+			.global _fast_boot_ns_ep
 			.global init_primary_cpu
 			.set skern_init, IMAGE_LOAD_ADDR + NONSEC_IMAGE_SIZE
 
@@ -85,11 +85,13 @@ sup_stack1_top:	.word	sup_stack1_addr
 sup_stack2_top:	.word	sup_stack2_addr
 sup_stack3_top:	.word	sup_stack3_addr
 
-			.align 5
-_start_secondary_cpu:
-			@stmfd r13!, {r0-r3, lr}
+@*************************************************************************
+	.align	5
+_fast_boot_ns_ep:
+			mov	r0, r0
+			mov	r0, r0
 @
-@ Set up the Stack for non secure sup mode (assume we enter in this mode)
+@ we may not need to setup the stack, but in case we need we set it
 @
 			@Read the multi-processor affinity register
 			mrc p15, #0, r0, c0, c0, #5
@@ -99,27 +101,21 @@ _start_secondary_cpu:
 			ldr r3, [r2, r0]
 			mov sp, r3
 
-@ Clear the BSS section here
-			ldr r0, =__bss_start__
-			ldr r1, =__bss_end__
-			mov r2, #0
-1:
-			str r2, [r0], #4
-			cmp r0, r1
-			blt 1b
-
-			@ jump to skern_init through monitor function
-			stmfd r13!, {lr}
-			ldr r0, =skern_init
-			@ r1 indicates if we are entering from a secondary cpu
-			mov r1, #2
-			bl monitor_function
+			mov     r8, #0
+			mcr     p15, 0, r8, c8, c7, 0   @ invalidate TLBs
+			mcr     p15, 0, r8, c7, c5, 0   @ invalidate icache
+			mcr     p15, 0, r8, c7, c5, 6   @ invalidate BP array
+			dsb
 			isb
-			ldmfd r13!, {lr}
-			@r0 will have the secondary Linux kernel branch address
-			mov pc, r0
-@loop2:			b loop2
 
+			mrc     p15, 0, r8, c1, c0, 0	@ disable I-cache
+			bic     r8, r8, #0x1000
+			mcr     p15, 0, r8, c1, c0, 0
+
+			@r1 will have the secondary Linux kernel branch address
+			mov pc, r1
+
+@****************************************************************************
 init_primary_cpu:
 			@ monitor_function saves all register context
 			@ register context before invoking skern_init

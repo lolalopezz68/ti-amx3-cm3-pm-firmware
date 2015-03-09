@@ -37,18 +37,11 @@
 
 unsigned int debug = 0;
 
-#define ARM_MAGIC_ADDR_ARM0	ARM_MAGIC_ADDR_START
-#define ARM_MAGIC_ADDR_ARM1	(ARM_MAGIC_ADDR_START + 4)
-#define ARM_MAGIC_ADDR_ARM2	(ARM_MAGIC_ADDR_START + 8)
-#define ARM_MAGIC_ADDR_ARM3	(ARM_MAGIC_ADDR_START + 0xc)
 #define ARM_CLUSTER_NUM_CPUS	ARM_NUM_CORES
-#define PRIMARY_ENTRY		1
-#define SECONDARY_ENTRY		2
-#define PRIMARY_ENTRY_PTR	IMAGE_LOAD_ADDR
-#define SECONDARY_ENTRY_PTR	(PRIMARY_ENTRY_PTR + 0x20)
 
 #define GIC_XXX			0x02561080
 #define DPSC_BASE		0x01e80000
+#define CORE_N_BASE_ADDR_ARM0	0x02501040
 
 #define BIT(x)	(1 << (x))
 
@@ -269,11 +262,13 @@ void skern_setup_cp15(void)
 	: "cc", "r0", "memory");
 }
 
+extern void _skern_123_init(void);
+
 void *skern_init(unsigned int (*fcn_p()), unsigned int from,
 				unsigned int dpsc_base, unsigned int freq)
 {
 	int i, cpu_id = chip_get_arm_num();
-	unsigned int *addr = (unsigned int *)ARM_MAGIC_ADDR_ARM0;
+	unsigned int *addr = (unsigned int *)CORE_N_BASE_ADDR_ARM0;
 
 	if (debug) {
 		skern_puts("Message2 from Secure Mode\n\r");
@@ -281,53 +276,72 @@ void *skern_init(unsigned int (*fcn_p()), unsigned int from,
 		skern_putui(freq);
 		skern_puts("\n\r");
 	}
-	/*
-	 * set up magic address with secondary boot code address
-	 * if we are entering from boot loader.
-	 */
-	if (from == PRIMARY_ENTRY) {
-		skernel_cpu_data.tetris_dpsc_base = DPSC_BASE;
-		/* hard code the arch timer frquency now */
-		skernel_cpu_data.arch_timer_freq = freq;
-		for (i = 0; i < ARM_CLUSTER_NUM_CPUS; i++) {
-			if (i != cpu_id)
-				addr[i] = SECONDARY_ENTRY_PTR;
-		}
 
-		/* initialize the GIC, registers to enable group1 irqs */
-		addr = (unsigned int*)GIC_XXX;
-		for (i = 1; i < 16; i++)
-			addr[i] = 0;
-		/*
-		 * Enable user space access to BOOTCFG and PSC registers.
-		 * Needed to enable user space boot up of DSPs.
-		 * Currently this is a quick fix. Real solution is to
-		 * add an SMC instruction that can be called from user
-		 * space to enable power up/down of DSPs
-		 */
-		addr = (unsigned int *)MPU_CFG_REG1;
-		*addr = MPU_CFG_VAL;
-		addr = (unsigned int *)MPU_CFG_REG2;
-		*addr = MPU_CFG_VAL;
+	skernel_cpu_data.tetris_dpsc_base = DPSC_BASE;
+	/* hard code the arch timer frquency now */
+	skernel_cpu_data.arch_timer_freq = freq;
 
-		/* Set the Linux user space access MPUs */
-		addr = (unsigned int *)MPU_CFG_REG3;
-		for (i = 0; i < 16; i++) {
-			*addr = USER_MODE_CFG_VAL;
-			addr += 4;
-		}
-		addr = (unsigned int *)MPU_CFG_REG4;
-		for (i = 0; i < 14; i++) {
-			*addr = USER_MODE_CFG_VAL;
-			addr += 4;
-		}
-		addr = (unsigned int *)MPU_CFG_REG5;
-		for (i = 0; i < 14; i++) {
-			*addr = USER_MODE_CFG_VAL;
-			addr += 4;
-		}
+	for (i = 0; i < ARM_CLUSTER_NUM_CPUS; i++) {
+		addr[i * 2] = (void*)_skern_123_init;
 	}
 
+	/* initialize the GIC, registers to enable group1 irqs */
+	addr = (unsigned int*)GIC_XXX;
+	for (i = 1; i < 16; i++)
+		addr[i] = 0;
+	/*
+	 * Enable user space access to BOOTCFG and PSC registers.
+	 * Needed to enable user space boot up of DSPs.
+	 * Currently this is a quick fix. Real solution is to
+	 * add an SMC instruction that can be called from user
+	 * space to enable power up/down of DSPs
+	 */
+	addr = (unsigned int *)MPU_CFG_REG1;
+	*addr = MPU_CFG_VAL;
+	addr = (unsigned int *)MPU_CFG_REG2;
+	*addr = MPU_CFG_VAL;
+
+	/* Set the Linux user space access MPUs */
+	addr = (unsigned int *)MPU_CFG_REG3;
+	for (i = 0; i < 16; i++) {
+		*addr = USER_MODE_CFG_VAL;
+		addr += 4;
+	}
+	addr = (unsigned int *)MPU_CFG_REG4;
+	for (i = 0; i < 14; i++) {
+		*addr = USER_MODE_CFG_VAL;
+		addr += 4;
+	}
+	addr = (unsigned int *)MPU_CFG_REG5;
+	for (i = 0; i < 14; i++) {
+		*addr = USER_MODE_CFG_VAL;
+		addr += 4;
+	}
+
+	/* setup L2 latency values */
+	skern_setup_l2_latency();
+
+	/* set up basic A15 features or configurations */
+	skern_setup_cp15();
+
+	/* set the CNTFREQ */
+	asm volatile ("mcr	p15, 0, %0, c14, c0, 0"
+	    : /* No output operands */
+	    : "r" (skernel_cpu_data.arch_timer_freq));
+
+	return skernel_cpu_data.cpu[cpu_id].kern_ep;
+}
+
+void *skern_123_init(void)
+{
+	int i, cpu_id = chip_get_arm_num();
+
+	if (debug) {
+		skern_puts("Message2 from Secure Mode\n\r");
+		skern_puts("Core freq - 0x");
+		skern_putui(skernel_cpu_data.arch_timer_freq);
+		skern_puts("\n\r");
+	}
 	/* setup L2 latency values */
 	skern_setup_l2_latency();
 

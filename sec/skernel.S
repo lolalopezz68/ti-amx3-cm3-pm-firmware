@@ -54,10 +54,31 @@
 _start:
 	.global	_skern_init
 _skern_init:
-	stmfd	r13!, {lr}
-	bl	install_mon_stack_vec
-	@ save the argument registers as this will be used by below subroutines
+	push	{lr}
 	push	{r0-r3}
+@
+@ install monitor vector using RBL call-in
+@
+	ldr	r1, =monitor_vectors
+	mcr	p15, #0, r1, c12, c0, #1
+	mrc	p15, #0, r0, c0, c0, #5
+	and	r0,  r0, #3
+	adr	r2, monitor_stack0_top
+	lsl	r0, #2
+	ldr	r3, [r2, r0]
+	adr	r2, rbl_stack0_top
+	ldr	r1, [r2, r0]
+	mov	r0, sp		@save current SP to r0
+	mov	sp, r3
+
+	@
+	@ Copy RBL stack to ours
+	@
+loop1:	ldr	r2, [r1], #-4
+	push	{r2}
+	cmp	r0, r1
+	ble	loop1
+
 	bl	flush_cache
 	bl	disable_cache
 	bl	disable_mmu
@@ -65,11 +86,64 @@ _skern_init:
 #ifdef ARM_ERRATA_798870
 	bl      set_errata_798870
 #endif
-	@bl	enable_mmu
 	pop	{r0-r3}
 	bl	skern_init
 	ldmfd	r13!, {lr}
 	mov	pc, lr
+
+@******************************************************************************
+	.global	_skern_123_init
+_skern_123_init:
+@
+@ we came here after RBL fast boot
+@ we don't need to save SP and other registers
+@ we just install monitor vectors and stack for us
+@
+@loop:	b	loop
+	mrs	r8, cpsr
+	bic	r8, r8, #0x1f
+	orr	r8, r8, #0x16
+	msr	cpsr_c, r8
+
+	ldr	r1, =monitor_vectors
+	mcr	p15, #0, r1, c12, c0, #1
+	mrc	p15, #0, r0, c0, c0, #5
+	and	r0,  r0, #3
+	adr	r2, monitor_stack0_top
+	lsl	r0, #2
+	ldr	sp, [r2, r0]
+
+	bl	flush_cache
+	bl	disable_cache
+	bl	disable_mmu
+
+	bl	set_smp_bit
+#ifdef ARM_ERRATA_798870
+	bl      set_errata_798870
+#endif
+	bl	skern_123_init
+@	
+@ we go directly to non secure world from monitor
+@
+	mrc	p15, 0, r8, c1, c1, 0
+	orr	r8, r8, #0x1	@ set nonsecure bit
+	mcr	p15, 0, r8, c1, c1, 0
+@
+	mov	r8, #0
+	mcr	p15, 0, r8, c8, c7, 0	@ invalidate TLBs
+	mcr	p15, 0, r8, c7, c5, 0	@ invalidate icache
+	mcr	p15, 0, r8, c7, c5, 6	@ invalidate BP array
+	dsb
+	isb
+@
+@ we go to non-secure SVR mode
+@
+	mov	r8, #0x1d0
+	orr	r8, r8, #0x3
+	msr	spsr, r8
+	subs	pc, r0, #0
+
+@******************************************************************************
 
 @secure code starts here
 .set monitor_stack_size,  MON_STACK_SIZE_PER_CORE
@@ -102,31 +176,6 @@ rbl_stack3_top:		.word  rbl_mon_stack_3_addr
 #define GIC_XXX 0x02561080
 errata_dummy_reg:	.word  GIC_XXX
 #endif
-
-@
-@ install monitor vector using RBL call-in
-@
-install_mon_stack_vec:
-	stmfd	r13!, {r0-r3, lr}
-	bl	install_monitor_vector
-	bl	chip_get_arm_num
-	adr	r2, monitor_stack0_top
-	lsl	r0, #2
-	ldr	r3, [r2, r0]
-	adr	r2, rbl_stack0_top
-	ldr	r1, [r2, r0]
-	mov	r0, sp		@save current SP to r0
-	mov	sp, r3
-
-	@
-	@ Copy RBL stack to ours
-	@
-loop1:	ldr	r2, [r1], #-4
-	push	{r2}
-	cmp	r0, r1
-	ble	loop1
-	ldmfd	r13!, {r0-r3, lr}
-	mov	pc, lr
 
 	.global monitor_vectors
 			.align 5
@@ -178,14 +227,6 @@ mon_irq:
 
 mon_fiq:
 	movs	pc, lr
-
-	.global install_monitor_vector
-install_monitor_vector:
-	stmfd	r13!, {r1}
-	ldr	r1, =monitor_vectors
-	mcr	p15, #0, r1, c12, c0, #1
-	ldmfd	r13!, {r1}
-	mov	pc, lr
 
 set_errata_798870:
 	stmfd	r13!, {r4}

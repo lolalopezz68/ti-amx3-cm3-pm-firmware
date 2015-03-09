@@ -55,7 +55,6 @@ k2hk:
 
 	@echo "#define IMAGE_LOAD_ADDR ${IMAGE_LOAD_ADDR_K2HK}" >>config.h
 	@echo "#define RBL_MON_STACK_START ${RBL_MON_STACK_START_K2HK}" >>config.h
-	@echo "#define ARM_MAGIC_ADDR_START ${ARM_MAGIC_ADDR_START_K2HK}" >>config.h
 	@echo "#define ARM_NUM_CORES ${ARM_NUM_CORES_K2HK}" >>config.h
 
 	make copy_common_headers
@@ -70,7 +69,6 @@ k2e:
 
 	@echo "#define IMAGE_LOAD_ADDR ${IMAGE_LOAD_ADDR_K2LE}" >>config.h
 	@echo "#define RBL_MON_STACK_START ${RBL_MON_STACK_START_K2E}" >>config.h
-	@echo "#define ARM_MAGIC_ADDR_START ${ARM_MAGIC_ADDR_START_K2E}" >>config.h
 	@echo "#define ARM_NUM_CORES ${ARM_NUM_CORES_K2E}" >>config.h
 
 	cp $(NONSECLDS) $(NONSECLDS2)
@@ -92,7 +90,6 @@ k2l:
 
 	@echo "#define IMAGE_LOAD_ADDR ${IMAGE_LOAD_ADDR_K2LE}" >>config.h
 	@echo "#define RBL_MON_STACK_START ${RBL_MON_STACK_START_K2L}" >>config.h
-	@echo "#define ARM_MAGIC_ADDR_START ${ARM_MAGIC_ADDR_START_K2L}" >>config.h
 	@echo "#define ARM_NUM_CORES ${ARM_NUM_CORES_K2L}" >>config.h
 
 	cp $(NONSECLDS) $(NONSECLDS2)
