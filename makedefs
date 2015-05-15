@@ -31,15 +31,6 @@
 #  *
 #  */
 # Linaro 2012.07
-LIB_PATH=/opt/linaro
-
-CROSS_COMPILE ?= arm-linux-gnueabihf-
-LIB_GCC=$(LIB_PATH)/lib/gcc/lib/gcc/arm-linux-gnueabihf/4.7.2/
-LIB_C=$(LIB_PATH)/arm-linux-gnueabihf/lib/
-
-
-IPATH=-Iinclude -I"$(LIB_PATH)/include"
-LPATH=-L"$(LIB_C)" -L"$(LIB_GCC)"
 
 CC=$(CROSS_COMPILE)gcc
 LD=$(CROSS_COMPILE)gcc
