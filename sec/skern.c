@@ -281,7 +281,7 @@ void *skern_init(unsigned int (*fcn_p()), unsigned int from,
 	/* hard code the arch timer frquency now */
 	skernel_cpu_data.arch_timer_freq = freq;
 
-	for (i = 0; i < ARM_CLUSTER_NUM_CPUS; i++) {
+	for (i = 1; i < ARM_CLUSTER_NUM_CPUS; i++) {
 		addr[i * 2] = (void*)_skern_123_init;
 	}
 
